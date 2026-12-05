@@ -181,6 +181,7 @@ async function loadProjectsConfig() {
       name: process.env.OVERLEAF_PROJECT_NAME?.trim() || 'Overleaf Project',
       projectId: envId,
       gitToken: envTok.token,
+      gitBaseUrl: process.env.OVERLEAF_GIT_BASE_URL?.trim() || undefined,
     };
     validateProject(project, 'env vars');
     return { projects: { default: project } };
@@ -224,11 +225,19 @@ const projectsConfig = await loadProjectsConfig();
 
 // Git operations helper
 class OverleafGitClient {
-  constructor(projectId, gitToken) {
+  constructor(projectId, gitToken, gitBaseUrl) {
     this.projectId = projectId;
     this.gitToken = gitToken;
     this.repoPath = path.join(os.tmpdir(), `overleaf-${projectId}`);
-    this.gitUrl = `https://git.overleaf.com/${projectId}`;
+    // Base URL of the git bridge. overleaf.com: https://git.overleaf.com
+    // Overleaf Server Pro (e.g. ShareLaTeX @ TUM): https://sharelatex.tum.de/git
+    const base = (gitBaseUrl || process.env.OVERLEAF_GIT_BASE_URL || 'https://git.overleaf.com')
+      .trim().replace(/\/+$/, '');
+    const u = new URL(`${base}/${projectId}`);
+    this.gitUrl = u.toString();
+    u.username = 'git';
+    u.password = encodeURIComponent(gitToken);
+    this.authUrl = u.toString();
   }
 
   // Resolve a caller-supplied path under the repo root, refusing traversal
@@ -253,7 +262,7 @@ class OverleafGitClient {
     } catch {
       // Not cloned yet, do initial clone
       const { stdout } = await exec(
-        `git clone https://git:${this.gitToken}@git.overleaf.com/${this.projectId} "${this.repoPath}"`,
+        `git clone "${this.authUrl}" "${this.repoPath}"`,
         { env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }
       );
       // Set a local committer identity so `git commit` works even when global config is absent
@@ -408,7 +417,7 @@ function getProject(projectName = 'default') {
   if (!project) {
     throw new Error(`Project "${projectName}" not found in configuration`);
   }
-  return new OverleafGitClient(project.projectId, project.gitToken);
+  return new OverleafGitClient(project.projectId, project.gitToken, project.gitBaseUrl);
 }
 
 // List all projects

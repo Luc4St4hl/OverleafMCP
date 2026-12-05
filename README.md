@@ -113,6 +113,33 @@ Use read_file with filePath: "main.tex", projectName: "thesis"
 
 If `projectName` is omitted, the `default` entry is used. To put `projects.json` somewhere other than the standard location, point `OVERLEAF_PROJECTS_CONFIG=/absolute/path/projects.json` at it from the `env` block.
 
+## Self-hosted Overleaf (Server Pro, e.g. ShareLaTeX @ TUM)
+
+Self-hosted Overleaf Server Pro instances expose their Git bridge at `https://<host>/git/<PROJECT_ID>`
+instead of `https://git.overleaf.com/<PROJECT_ID>`. Point the server there with `OVERLEAF_GIT_BASE_URL`
+(env var) or `"gitBaseUrl"` (per project in `projects.json`):
+
+```json
+"env": {
+  "OVERLEAF_PROJECT_ID": "YOUR_PROJECT_ID",
+  "OVERLEAF_GIT_TOKEN_FILE": "/Users/you/.config/overleaf-mcp/tokens/YOUR_PROJECT_ID",
+  "OVERLEAF_GIT_BASE_URL": "https://sharelatex.tum.de/git"
+}
+```
+
+Create the Git token on your own instance (e.g. `https://sharelatex.tum.de/user/settings`), not on overleaf.com.
+Git access only works for projects you are a member of.
+
+**macOS one-shot setup:** clone this repo, copy your Git token to the clipboard, then run
+
+```bash
+bash setup-sharelatex-tum.sh https://sharelatex.tum.de/project/YOUR_PROJECT_ID
+```
+
+It installs dependencies, stores the token in `~/.config/overleaf-mcp/tokens/` (mode 600), checks Git access,
+and adds the server to Claude Desktop's config (keeping a backup). Restart Claude Desktop afterwards.
+TUM Git tokens can expire without notice — if access stops working, create a new token and rerun the script.
+
 ## Getting Overleaf Credentials
 
 1. **Project ID** — open your Overleaf project; the ID is in the URL: `https://www.overleaf.com/project/[PROJECT_ID]`
